@@ -276,6 +276,21 @@ describe('MessageInput', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Attachment text must be 1–50000 characters');
   });
 
+  it('rejects files over the byte limit without reading them', async () => {
+    const user = userEvent.setup();
+    renderInput();
+    const file = new File(['a'.repeat(200_001)], 'notes.txt', { type: 'text/plain' });
+    const readText = vi.fn().mockResolvedValue('notes');
+    Object.defineProperty(file, 'text', { value: readText });
+
+    await user.upload(screen.getByLabelText('Choose text file'), file);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Attachment file must be no larger than 200000 bytes',
+    );
+    expect(readText).not.toHaveBeenCalled();
+  });
+
   it('shows the chosen filename and removes it', async () => {
     const user = userEvent.setup();
     function ControlledInput() {

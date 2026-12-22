@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type Ref } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type Ref } from 'react';
 import type { ChatAttachment } from '../api/chats.ts';
 import type { SpeechRecognitionStatus } from '../hooks/useSpeechRecognition.ts';
 import { Icon } from './Icon.tsx';
@@ -15,6 +15,7 @@ type Props = {
   value: string;
   busy: boolean;
   attachment?: ChatAttachment;
+  attachmentResetKey?: string;
   inputRef?: Ref<HTMLTextAreaElement>;
   voice?: VoiceControl;
   onChange: (value: string) => void;
@@ -31,11 +32,13 @@ const LISTENING_BARS = [
 ] as const;
 
 const MAX_ATTACHMENT_CHARS = 50_000;
+const MAX_ATTACHMENT_BYTES = 200_000;
 
 export function MessageInput({
   value,
   busy,
   attachment,
+  attachmentResetKey,
   inputRef,
   voice,
   onChange,
@@ -50,7 +53,18 @@ export function MessageInput({
   const micButtonRef = useRef<HTMLButtonElement | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [attachmentError, setAttachmentError] = useState('');
+  const attachmentReadId = useRef(0);
   const prevStatusRef = useRef<SpeechRecognitionStatus>(voiceStatus);
+
+  useLayoutEffect(() => () => {
+    attachmentReadId.current += 1;
+  }, []);
+
+  useLayoutEffect(() => {
+    attachmentReadId.current += 1;
+    setAttachmentError('');
+    if (fileInput.current) fileInput.current.value = '';
+  }, [attachmentResetKey]);
 
   function setTextareaRef(node: HTMLTextAreaElement | null) {
     textareaRef.current = node;
@@ -111,6 +125,7 @@ export function MessageInput({
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
+    const readId = ++attachmentReadId.current;
     setAttachmentError('');
 
     if (!/\.txt$/i.test(file.name)) {
@@ -120,15 +135,24 @@ export function MessageInput({
       return;
     }
 
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      setAttachmentError('Attachment file must be no larger than 200000 bytes');
+      onAttachmentChange?.(undefined);
+      input.value = '';
+      return;
+    }
+
     let text: string;
     try {
       text = await file.text();
     } catch {
+      if (readId !== attachmentReadId.current) return;
       setAttachmentError('Unable to read the attached text file');
       onAttachmentChange?.(undefined);
       input.value = '';
       return;
     }
+    if (readId !== attachmentReadId.current) return;
     if (text.length === 0 || text.length > MAX_ATTACHMENT_CHARS) {
       setAttachmentError('Attachment text must be 1–50000 characters');
       onAttachmentChange?.(undefined);

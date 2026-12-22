@@ -86,6 +86,9 @@ describe('chat workspace', () => {
           data: { messages: [{ id: 'message-1', role: 'assistant', content: 'Kyoto is mild this weekend.' }] },
         });
       }
+      if (url === '/api/conversation/chat-2/messages') {
+        return Response.json({ success: true, data: { messages: [] } });
+      }
       throw new Error(`Unexpected request: ${url}`);
     }));
     Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
@@ -247,28 +250,43 @@ describe('chat workspace', () => {
     expect(screen.queryByText('notes.txt')).not.toBeInTheDocument();
   });
 
-  it('attaches a valid text file and sends it with the message', async () => {
-    const { sent } = stubConversation(
-      'event: conversation\ndata: {"conversationId":"chat-new","title":"New chat"}\n\n'
-      + 'event: done\ndata: {"messageId":"reply-1","text":"Done.","toolsUsed":[]}\n\n',
-    );
+  it('clears the attachment when switching chats, including a file still being read', async () => {
     const user = userEvent.setup();
-    renderChat('/chats');
-    const file = new File(['notes for the assistant'], 'notes.txt', { type: 'text/plain' });
+    renderChat('/chats/chat-1');
+    await screen.findByRole('link', { name: 'Team time zones' });
+
+    let resolveText!: (text: string) => void;
+    const file = new File(['notes'], 'notes.txt', { type: 'text/plain' });
     Object.defineProperty(file, 'text', {
-      value: vi.fn().mockResolvedValue('notes for the assistant'),
+      value: vi.fn(() => new Promise<string>((resolve) => {
+        resolveText = resolve;
+      })),
     });
-
     await user.upload(screen.getByLabelText('Choose text file'), file);
-    expect(screen.getByText('notes.txt')).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Review this{Enter}');
+    await user.click(screen.getByRole('link', { name: 'Team time zones' }));
 
-    expect(await screen.findByText('Done.')).toBeInTheDocument();
-    expect(sent).toEqual([{
-      content: 'Review this',
-      attachment: { name: 'notes.txt', text: 'notes for the assistant' },
-    }]);
+    await act(async () => resolveText('late attachment'));
     expect(screen.queryByText('notes.txt')).not.toBeInTheDocument();
+    expect(screen.queryByText('Attachment text must')).not.toBeInTheDocument();
+  });
+
+  it('clears the attachment and its error when starting a new chat', async () => {
+    const user = userEvent.setup();
+    renderChat('/chats/chat-1');
+    await screen.findByRole('link', { name: 'Team time zones' });
+
+    const validFile = new File(['notes'], 'notes.txt', { type: 'text/plain' });
+    Object.defineProperty(validFile, 'text', { value: vi.fn().mockResolvedValue('notes') });
+    await user.upload(screen.getByLabelText('Choose text file'), validFile);
+    expect(screen.getByText('notes.txt')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'New chat' }));
+    expect(screen.queryByText('notes.txt')).not.toBeInTheDocument();
+
+    const invalidFile = new File(['image'], 'photo.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('Choose text file'), { target: { files: [invalidFile] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only plain text (.txt) files are supported');
+    await user.click(screen.getByRole('button', { name: 'New chat' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('stays on the selected chat when the first conversation event arrives late', async () => {
