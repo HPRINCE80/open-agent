@@ -223,6 +223,54 @@ describe('chat workspace', () => {
     expect(requests).not.toContain('GET /api/conversation/chat-new/messages');
   });
 
+  it('attaches a valid text file and sends it with the message', async () => {
+    const { sent } = stubConversation(
+      'event: conversation\ndata: {"conversationId":"chat-new","title":"New chat"}\n\n'
+      + 'event: done\ndata: {"messageId":"reply-1","text":"Done.","toolsUsed":[]}\n\n',
+    );
+    const user = userEvent.setup();
+    renderChat('/chats');
+    const file = new File(['notes for the assistant'], 'notes.txt', { type: 'text/plain' });
+    Object.defineProperty(file, 'text', {
+      value: vi.fn().mockResolvedValue('notes for the assistant'),
+    });
+
+    await user.upload(screen.getByLabelText('Choose text file'), file);
+    expect(screen.getByText('notes.txt')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Review this{Enter}');
+
+    expect(await screen.findByText('Done.')).toBeInTheDocument();
+    expect(sent).toEqual([{
+      content: 'Review this',
+      attachment: { name: 'notes.txt', text: 'notes for the assistant' },
+    }]);
+    expect(screen.queryByText('notes.txt')).not.toBeInTheDocument();
+  });
+
+  it('attaches a valid text file and sends it with the message', async () => {
+    const { sent } = stubConversation(
+      'event: conversation\ndata: {"conversationId":"chat-new","title":"New chat"}\n\n'
+      + 'event: done\ndata: {"messageId":"reply-1","text":"Done.","toolsUsed":[]}\n\n',
+    );
+    const user = userEvent.setup();
+    renderChat('/chats');
+    const file = new File(['notes for the assistant'], 'notes.txt', { type: 'text/plain' });
+    Object.defineProperty(file, 'text', {
+      value: vi.fn().mockResolvedValue('notes for the assistant'),
+    });
+
+    await user.upload(screen.getByLabelText('Choose text file'), file);
+    expect(screen.getByText('notes.txt')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Review this{Enter}');
+
+    expect(await screen.findByText('Done.')).toBeInTheDocument();
+    expect(sent).toEqual([{
+      content: 'Review this',
+      attachment: { name: 'notes.txt', text: 'notes for the assistant' },
+    }]);
+    expect(screen.queryByText('notes.txt')).not.toBeInTheDocument();
+  });
+
   it('stays on the selected chat when the first conversation event arrives late', async () => {
     let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {

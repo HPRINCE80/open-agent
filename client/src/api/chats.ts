@@ -13,6 +13,7 @@ export type Message = {
   toolsUsed?: string[];
   usage?: TokenUsage;
 };
+export type ChatAttachment = { name: string; text: string };
 
 export async function listChats(): Promise<Chat[]> {
   return (await request<{ conversations: Chat[] }>('/conversation')).conversations;
@@ -34,6 +35,13 @@ export async function renameChat(chatId: string, title: string): Promise<Chat> {
 }
 
 /** Streams a reply, continuing `conversationId` when given or starting a new conversation otherwise. */
-export function streamMessage(content: string, conversationId?: string): Promise<Response> {
-  return requestStream('/conversation', { method: 'POST', body: JSON.stringify({ content, conversationId }) });
+export function streamMessage(
+  content: string,
+  conversationId?: string,
+  attachment?: ChatAttachment,
+): Promise<Response> {
+  return requestStream('/conversation', {
+    method: 'POST',
+    body: JSON.stringify({ content, conversationId, ...(attachment ? { attachment } : {}) }),
+  });
 }

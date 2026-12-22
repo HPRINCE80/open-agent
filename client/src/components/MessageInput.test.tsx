@@ -1,12 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { FormEvent } from 'react';
+import userEvent from '@testing-library/user-event';
+import { useState, type FormEvent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { ChatAttachment } from '../api/chats.ts';
 import { MessageInput } from './MessageInput.tsx';
 
 describe('MessageInput', () => {
   function renderInput() {
     const onSubmit = vi.fn((event: FormEvent<HTMLFormElement>) => event.preventDefault());
-    render(<MessageInput value="Hello" busy={false} onChange={() => undefined} onSubmit={onSubmit} />);
+    render(<MessageInput value="Hello" busy={false} onChange={() => undefined}
+      onAttachmentChange={() => undefined} onSubmit={onSubmit} />);
     return { input: screen.getByRole('textbox', { name: 'Message' }), onSubmit };
   }
 
@@ -249,5 +252,48 @@ describe('MessageInput', () => {
     } finally {
       external.remove();
     }
+  });
+
+  it('shows an error for a non-text filename', async () => {
+    renderInput();
+    const file = new File(['image'], 'photo.png', { type: 'image/png' });
+
+    fireEvent.change(screen.getByLabelText('Choose text file'), { target: { files: [file] } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only plain text (.txt) files are supported');
+  });
+
+  it('shows an error when attachment text is too large', async () => {
+    const user = userEvent.setup();
+    renderInput();
+    const file = new File(['text'], 'notes.txt', { type: 'text/plain' });
+    Object.defineProperty(file, 'text', {
+      value: vi.fn().mockResolvedValue('a'.repeat(50_001)),
+    });
+
+    await user.upload(screen.getByLabelText('Choose text file'), file);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Attachment text must be 1–50000 characters');
+  });
+
+  it('shows the chosen filename and removes it', async () => {
+    const user = userEvent.setup();
+    function ControlledInput() {
+      const [attachment, setAttachment] = useState<ChatAttachment>();
+      return (
+        <MessageInput value="Hello" busy={false} attachment={attachment}
+          onChange={() => undefined} onAttachmentChange={setAttachment}
+          onSubmit={(event) => event.preventDefault()} />
+      );
+    }
+    render(<ControlledInput />);
+    const file = new File(['notes'], 'notes.txt', { type: 'text/plain' });
+    Object.defineProperty(file, 'text', { value: vi.fn().mockResolvedValue('notes') });
+
+    await user.upload(screen.getByLabelText('Choose text file'), file);
+    expect(screen.getByText('notes.txt')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove attachment' }));
+    expect(screen.queryByText('notes.txt')).not.toBeInTheDocument();
   });
 });
