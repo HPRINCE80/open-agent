@@ -104,7 +104,11 @@ describe('chat workspace', () => {
         success: true, data: { tools: [{ name: 'calculator', description: 'Calculate numbers' }] },
       });
       if (url === '/api/conversation' && init?.method === 'POST') {
-        expect(JSON.parse(String(init.body))).toEqual({ content: 'Hello', disabledTools: ['calculator'] });
+        expect(JSON.parse(String(init.body))).toEqual({
+          content: 'Hello',
+          attachment: { name: 'notes.txt', text: 'Notes for the assistant' },
+          disabledTools: ['calculator'],
+        });
         return new Response(
           'event: conversation\ndata: {"conversationId":"chat-new","title":"New chat"}\n\n'
           + 'event: done\ndata: {"messageId":"reply-1","text":"Hi","toolsUsed":[]}\n\n',
@@ -121,6 +125,9 @@ describe('chat workspace', () => {
     expect(calculator).toBeChecked();
     await user.click(calculator);
     expect(calculator).not.toBeChecked();
+    const file = new File(['Notes for the assistant'], 'notes.txt', { type: 'text/plain' });
+    Object.defineProperty(file, 'text', { value: vi.fn().mockResolvedValue('Notes for the assistant') });
+    await user.upload(screen.getByLabelText('Choose text file'), file);
     await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Hello{Enter}');
     expect(await screen.findByText('Hi')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith('/api/conversation', expect.objectContaining({ method: 'POST' }));

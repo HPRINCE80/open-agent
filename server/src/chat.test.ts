@@ -512,9 +512,15 @@ describe('conversation API', () => {
     const response = await request(app)
       .post('/api/conversation')
       .set('Authorization', `Bearer ${token}`)
-      .send({ content: 'Summarize this file.', attachment: { name: 'notes.TXT', text } });
+      .send({
+        content: 'Summarize this file.',
+        attachment: { name: 'notes.TXT', text },
+        disabledTools: ['calculator'],
+      });
+    const chatId = conversationIdFrom(response.text);
 
     expect(response.status).toBe(200);
+    expect((await ChatModel.findById(chatId))?.disabledTools).toEqual(['calculator']);
     expect(response.text).toContain('event: token');
     expect(response.text).toContain('event: done');
     expect(
