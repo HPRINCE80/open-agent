@@ -558,23 +558,44 @@ describe('conversation API', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.error.details).toContainEqual({
-      field: 'attachment.name',
+      field: 'attachment',
       message: 'Only plain text (.txt) files are supported',
     });
   });
 
-  it('rejects attachment text longer than the maximum length', async () => {
+  it.each([
+    ['missing name', { text: 'file contents' }],
+    ['missing text', { name: 'notes.txt' }],
+    ['empty object', {}],
+    ['null', null],
+    ['extra keys', { name: 'notes.txt', text: 'file contents', metadata: 'unexpected' }],
+  ])('rejects an invalid attachment object (%s)', async (_description, attachment) => {
     const app = scriptedApp([]);
-    const token = await register(app, 'attachment-length@example.com');
+    const token = await register(app, `attachment-shape-${String(_description).replace(/\s/g, '-')}-@example.com`);
     const response = await request(app)
       .post('/api/conversation')
       .set('Authorization', `Bearer ${token}`)
-      .send({ content: 'Review this file.', attachment: { name: 'long.txt', text: 'a'.repeat(50_001) } });
+      .send({ content: 'Review this file.', attachment });
+
+    expect(response.status).toBe(400);
+  });
+
+  it.each([
+    ['Hindi', 'न'.repeat(21_845)],
+    ['emoji', '😀'.repeat(16_384)],
+    ['escaped characters', '\n'.repeat(32_768)],
+  ])('rejects %s attachment text above the JSON-encoded byte limit', async (_description, text) => {
+    const app = scriptedApp([]);
+    const token = await register(app, `attachment-bytes-${String(_description).replace(/\s/g, '-')}-@example.com`);
+    const response = await request(app)
+      .post('/api/conversation')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ content: 'Review this file.', attachment: { name: 'large.txt', text } });
 
     expect(response.status).toBe(400);
     expect(response.body.error.details).toContainEqual({
-      field: 'attachment.text',
-      message: 'Attachment text must be 1–50000 characters',
+      field: 'attachment',
+      message: 'Attachment text must be no larger than 64 KB when JSON-encoded',
     });
   });
 
@@ -588,7 +609,7 @@ describe('conversation API', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.error.details).toContainEqual({
-      field: 'attachment.text',
+      field: 'attachment',
       message: 'Attachment text must not contain a NUL character',
     });
   });

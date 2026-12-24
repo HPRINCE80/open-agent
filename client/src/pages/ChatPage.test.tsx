@@ -133,6 +133,31 @@ describe('chat workspace', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/conversation', expect.objectContaining({ method: 'POST' }));
   });
 
+  it('shows an actionable error when a message with an attachment receives HTTP 413', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/conversation' && init?.method === 'POST') {
+        expect(JSON.parse(String(init.body))).toMatchObject({
+          attachment: { name: 'notes.txt', text: 'Notes for the assistant' },
+        });
+        return new Response('Payload Too Large', { status: 413 });
+      }
+      if (url === '/api/conversation') return Response.json({ success: true, data: { conversations: chats } });
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderChat('/chats');
+
+    const file = new File(['Notes for the assistant'], 'notes.txt', { type: 'text/plain' });
+    Object.defineProperty(file, 'text', { value: vi.fn().mockResolvedValue('Notes for the assistant') });
+    await user.upload(screen.getByLabelText('Choose text file'), file);
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Review this{Enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The request is too large. Choose a smaller attachment or shorten your message.',
+    );
+  });
+
   it('saves tool changes for the selected chat and reports failed saves', async () => {
     let failSave = false;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {

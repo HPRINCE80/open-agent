@@ -263,35 +263,26 @@ describe('MessageInput', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Only plain text (.txt) files are supported');
   });
 
-  it('shows an error when attachment text is too large', async () => {
+  it.each([
+    ['Hindi', 'न'.repeat(21_845)],
+    ['emoji', '😀'.repeat(16_384)],
+    ['escaped characters', '\n'.repeat(32_768)],
+  ])('shows a clear error for oversized JSON-encoded %s text', async (_description, text) => {
     const user = userEvent.setup();
     renderInput();
     const file = new File(['text'], 'notes.txt', { type: 'text/plain' });
     Object.defineProperty(file, 'text', {
-      value: vi.fn().mockResolvedValue('a'.repeat(50_001)),
+      value: vi.fn().mockResolvedValue(text),
     });
 
     await user.upload(screen.getByLabelText('Choose text file'), file);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Attachment text must be 1–50000 characters');
-  });
-
-  it('rejects files over the byte limit without reading them', async () => {
-    const user = userEvent.setup();
-    renderInput();
-    const file = new File(['a'.repeat(200_001)], 'notes.txt', { type: 'text/plain' });
-    const readText = vi.fn().mockResolvedValue('notes');
-    Object.defineProperty(file, 'text', { value: readText });
-
-    await user.upload(screen.getByLabelText('Choose text file'), file);
-
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Attachment file must be no larger than 200000 bytes',
+      'Attachment text must be no larger than 64 KB when JSON-encoded',
     );
-    expect(readText).not.toHaveBeenCalled();
   });
 
-  it('shows the chosen filename and removes it', async () => {
+  it('shows the chosen filename, explains transient availability, and removes it', async () => {
     const user = userEvent.setup();
     function ControlledInput() {
       const [attachment, setAttachment] = useState<ChatAttachment>();
@@ -307,6 +298,7 @@ describe('MessageInput', () => {
 
     await user.upload(screen.getByLabelText('Choose text file'), file);
     expect(screen.getByText('notes.txt')).toBeInTheDocument();
+    expect(screen.getByText(/This file is only sent with this message and isn’t saved/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Remove attachment' }));
     expect(screen.queryByText('notes.txt')).not.toBeInTheDocument();

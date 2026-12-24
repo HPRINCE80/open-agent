@@ -31,8 +31,7 @@ const LISTENING_BARS = [
   { height: 'h-2.5', delay: '600ms' },
 ] as const;
 
-const MAX_ATTACHMENT_CHARS = 50_000;
-const MAX_ATTACHMENT_BYTES = 200_000;
+const MAX_ATTACHMENT_JSON_BYTES = 64 * 1024;
 
 export function MessageInput({
   value,
@@ -135,13 +134,6 @@ export function MessageInput({
       return;
     }
 
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      setAttachmentError('Attachment file must be no larger than 200000 bytes');
-      onAttachmentChange?.(undefined);
-      input.value = '';
-      return;
-    }
-
     let text: string;
     try {
       text = await file.text();
@@ -153,8 +145,14 @@ export function MessageInput({
       return;
     }
     if (readId !== attachmentReadId.current) return;
-    if (text.length === 0 || text.length > MAX_ATTACHMENT_CHARS) {
-      setAttachmentError('Attachment text must be 1–50000 characters');
+    if (text.length === 0) {
+      setAttachmentError('Attachment text must not be empty');
+      onAttachmentChange?.(undefined);
+      input.value = '';
+      return;
+    }
+    if (new TextEncoder().encode(JSON.stringify(text)).byteLength > MAX_ATTACHMENT_JSON_BYTES) {
+      setAttachmentError('Attachment text must be no larger than 64 KB when JSON-encoded');
       onAttachmentChange?.(undefined);
       input.value = '';
       return;
@@ -177,12 +175,17 @@ export function MessageInput({
   return (
     <>
       {attachment && (
-        <div className="mx-auto mb-2 flex max-w-3xl items-center gap-2 px-2">
-          <span className="min-w-0 flex-1 truncate text-sm text-muted">{attachment.name}</span>
-          <button type="button" aria-label="Remove attachment" onClick={removeAttachment}
-            className="rounded-lg px-2 py-1 text-sm text-danger hover:bg-danger/10">
-            Remove attachment
-          </button>
+        <div className="mx-auto mb-2 max-w-3xl px-2">
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-sm text-muted">{attachment.name}</span>
+            <button type="button" aria-label="Remove attachment" onClick={removeAttachment}
+              className="rounded-lg px-2 py-1 text-sm text-danger hover:bg-danger/10">
+              Remove attachment
+            </button>
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            This file is only sent with this message and isn’t saved. Follow-up questions may not be able to reference it.
+          </p>
         </div>
       )}
       {attachmentError && (
