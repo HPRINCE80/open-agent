@@ -282,6 +282,22 @@ describe('MessageInput', () => {
     );
   });
 
+  it('rejects an oversized text file before reading it', async () => {
+    const user = userEvent.setup();
+    renderInput();
+    const file = new File(['x'.repeat(64 * 1024 + 1)], 'notes.txt', { type: 'text/plain' });
+    const readText = vi.fn().mockResolvedValue('notes');
+    Object.defineProperty(file, 'text', { value: readText });
+
+    await user.upload(screen.getByLabelText('Choose text file'), file);
+
+    expect(readText).not.toHaveBeenCalled();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Attachment text must be no larger than 64 KB when JSON-encoded',
+    );
+    expect(screen.getByLabelText('Choose text file')).toHaveValue('');
+  });
+
   it('shows the chosen filename, explains transient availability, and removes it', async () => {
     const user = userEvent.setup();
     function ControlledInput() {

@@ -134,6 +134,13 @@ export function MessageInput({
       return;
     }
 
+    if (file.size > MAX_ATTACHMENT_JSON_BYTES) {
+      setAttachmentError('Attachment text must be no larger than 64 KB when JSON-encoded');
+      onAttachmentChange?.(undefined);
+      input.value = '';
+      return;
+    }
+
     let text: string;
     try {
       text = await file.text();
