@@ -119,4 +119,21 @@ describe('analyze_table', () => {
       await expect(analyzeTable.invoke(input)).rejects.toThrow();
     }
   });
+  it('sorts numeric group values as numbers', async () => {
+    const result = await analyzeTable.invoke({
+      csv: 'n\n1.3\n-2\n1.25\n-10',
+      groupBy: 'n',
+      calculations: [{ operation: 'count' }],
+      sortBy: { column: 'n' },
+    });
+    expect(result).toContain('| -10 | 1 |\n| -2 | 1 |\n| 1.25 | 1 |\n| 1.3 | 1 |');
+  });
+
+  it('reports empty cells skipped by count', async () => {
+    const result = await analyzeTable.invoke({
+      csv: 'name,marks\nA,80\nB,',
+      calculations: [{ operation: 'count', column: 'marks' }],
+    });
+    expect(result).toContain('skipped 1 empty and 0 non-numeric');
+  });
 });

@@ -60,7 +60,9 @@ const calculationSchema = z.object({
     .describe('Calculation to run, e.g. "average".'),
   column: column
     .optional()
-    .describe('Column to calculate, e.g. "marks". Optional only for count, which then counts rows.'),
+    .describe(
+      'Column to calculate, e.g. "marks". Optional only for count, which then counts rows.',
+    ),
 });
 
 const schema = z.object({
@@ -72,7 +74,9 @@ const schema = z.object({
     .array(filterSchema)
     .max(5)
     .default([])
-    .describe('Rows must match all filters, e.g. [{"column":"section","operator":"equals","value":"A"}].'),
+    .describe(
+      'Rows must match all filters, e.g. [{"column":"section","operator":"equals","value":"A"}].',
+    ),
   groupBy: column.optional().describe('Column to group rows by, e.g. "section".'),
   calculations: z
     .array(calculationSchema)
@@ -102,7 +106,8 @@ function matches(cell: string, { operator, value }: Filter): boolean {
   const left = toNumber(cell);
   const right = toNumber(value);
   if (operator === 'greaterThan' || operator === 'lessThan') {
-    if (right === null) throw new Error(`"${value}" is not a number, so ${operator} cannot use it.`);
+    if (right === null)
+      throw new Error(`"${value}" is not a number, so ${operator} cannot use it.`);
     if (left === null) return false;
     return operator === 'greaterThan' ? left > right : left < right;
   }
@@ -116,11 +121,18 @@ function matches(cell: string, { operator, value }: Filter): boolean {
 function format(value: Value): string {
   if (value === null) return '-';
   if (typeof value === 'number') return String(Number(value.toFixed(4)));
-  return value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ') || '(empty)';
+  return (
+    value
+      .replace(/\\/g, '\\\\')
+      .replace(/\|/g, '\\|')
+      .replace(/\s*\n\s*/g, ' ') || '(empty)'
+  );
 }
 
 function compare(a: Value, b: Value): number {
-  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  const x = typeof a === 'number' ? a : toNumber(String(a));
+  const y = typeof b === 'number' ? b : toNumber(String(b));
+  if (x !== null && y !== null) return x - y;
   return String(a).localeCompare(String(b), 'en', { numeric: true });
 }
 
@@ -178,18 +190,21 @@ export default tool(
       }
       return { operation, label: `${operation}(${name})`, index: indexOf(name), name };
     });
-    for (const plan of plans) {
-      if (plan.index === undefined || plan.operation === 'count') continue;
-      const { index, name } = plan;
+    // Numeric calculations go first, so their note includes non-numeric cells.
+    const ordered = [...plans].sort(
+      (a, b) => Number(a.operation === 'count') - Number(b.operation === 'count'),
+    );
+    for (const plan of ordered) {
+      if (plan.index === undefined) continue;
+      const { index, name, operation } = plan;
       if (counted.has(name)) continue;
       counted.add(name);
       for (const row of selected) {
         const cell = row.cells[index] ?? '';
         if (cell.trim() === '') note(name, 'empty');
-        else if (toNumber(cell) === null) note(name, 'invalid');
+        else if (operation !== 'count' && toNumber(cell) === null) note(name, 'invalid');
       }
     }
-
     const labels = [...(groupBy === undefined ? [] : [groupBy]), ...plans.map((p) => p.label)];
     const table: Value[][] = [...groups].map(([key, group]) => [
       ...(groupBy === undefined ? [] : [key]),
@@ -204,7 +219,9 @@ export default tool(
     if (sortBy) {
       const at = labels.indexOf(sortBy.column);
       if (at === -1) {
-        throw new Error(`Unknown sort column "${sortBy.column}". Result columns are: ${labels.join(', ')}.`);
+        throw new Error(
+          `Unknown sort column "${sortBy.column}". Result columns are: ${labels.join(', ')}.`,
+        );
       }
       const direction = sortBy.order === 'asc' ? 1 : -1;
       table.sort((a, b) => {
@@ -216,12 +233,19 @@ export default tool(
     }
 
     const line = (cells: Value[]) => `| ${cells.map(format).join(' | ')} |`;
-    const output = [line(labels), line(labels.map(() => '---')), ...table.slice(0, limit).map(line)];
+    const output = [
+      line(labels),
+      line(labels.map(() => '---')),
+      ...table.slice(0, limit).map(line),
+    ];
 
     if (selected.length === 0) output.push('', 'No rows matched the filters.');
     if (table.length > limit) output.push('', `Showing ${limit} of ${table.length} groups.`);
     for (const [name, { empty, invalid }] of notes) {
-      output.push('', `Column ${format(name)}: skipped ${empty} empty and ${invalid} non-numeric cells.`);
+      output.push(
+        '',
+        `Column ${format(name)}: skipped ${empty} empty and ${invalid} non-numeric cells.`,
+      );
     }
     return output.join('\n');
   },
