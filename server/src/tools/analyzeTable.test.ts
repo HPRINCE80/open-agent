@@ -129,6 +129,15 @@ describe('analyze_table', () => {
     expect(result).toContain('| -10 | 1 |\n| -2 | 1 |\n| 1.25 | 1 |\n| 1.3 | 1 |');
   });
 
+  it('groups case-insensitively with the first spelling as the label', async () => {
+    const result = await analyzeTable.invoke({
+      csv: 'name,section\nAsha,A\nRavi,a\nMeena,A',
+      groupBy: 'section',
+      calculations: [{ operation: 'count' }],
+    });
+    expect(result).toContain('| A | 3 |');
+  });
+
   it('reports empty cells skipped by count', async () => {
     const result = await analyzeTable.invoke({
       csv: 'name,marks\nA,80\nB,',

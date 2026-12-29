@@ -26,6 +26,11 @@ describe('parseCsv', () => {
     expect(() => parseCsv('a,b\n1\n1,2,3')).toThrow('line 2 has 1, line 3 has 3');
   });
 
+  it('rejects text after a closing quote', () => {
+    expect(() => parseCsv('a,b\n"x"y,z')).toThrow('Unexpected text after closing quote on line 2.');
+    expect(cells('a,b\n"x"  ,z')).toEqual([['x', 'z']]);
+  });
+
   it.each(['', '   \n', 'a,b', 'a,a\n1,2', 'a,\n1,2', 'a\n"x'])('rejects %j', (csv) => {
     expect(() => parseCsv(csv)).toThrow();
   });

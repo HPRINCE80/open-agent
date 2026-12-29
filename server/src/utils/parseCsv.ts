@@ -62,6 +62,8 @@ function readRecords(text: string, delimiter: string): CsvRow[] {
       cell = '';
       quoted = true;
       wasQuoted = true;
+    } else if (wasQuoted && char !== delimiter && char !== '\n' && char.trim() !== '') {
+      throw new Error(`Unexpected text after closing quote on line ${line}.`);
     } else if (char === delimiter) {
       endCell();
     } else if (char === '\n') {

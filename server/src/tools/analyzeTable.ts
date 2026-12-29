@@ -170,14 +170,19 @@ export default tool(
 
     const groupIndex = groupBy === undefined ? undefined : indexOf(groupBy);
     const groups = new Map<string, typeof rows>();
+    const groupLabels = new Map<string, string>();
     if (groupIndex === undefined) {
       groups.set('', selected);
     } else {
       for (const row of selected) {
         const key = row.cells[groupIndex] ?? '';
-        const group = groups.get(key);
+        const normalized = key.trim().toLowerCase();
+        const group = groups.get(normalized);
         if (group) group.push(row);
-        else groups.set(key, [row]);
+        else {
+          groups.set(normalized, [row]);
+          groupLabels.set(normalized, key);
+        }
       }
     }
 
@@ -207,7 +212,7 @@ export default tool(
     }
     const labels = [...(groupBy === undefined ? [] : [groupBy]), ...plans.map((p) => p.label)];
     const table: Value[][] = [...groups].map(([key, group]) => [
-      ...(groupBy === undefined ? [] : [key]),
+      ...(groupBy === undefined ? [] : [groupLabels.get(key) ?? key]),
       ...plans.map(({ operation, index }) => {
         if (index === undefined) return count(group);
         const cells = group.map((row) => row.cells[index] ?? '');
