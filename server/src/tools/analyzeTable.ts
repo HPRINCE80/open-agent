@@ -44,6 +44,10 @@ export function toNumber(text: string): number | null {
   return (outer ?? inner) === '-' ? -value : value;
 }
 
+function isSafeNumber(value: number | null): value is number {
+  return value !== null && Math.abs(value) <= Number.MAX_SAFE_INTEGER;
+}
+
 const column = z.string().trim().min(1);
 
 const filterSchema = z.object({
@@ -114,7 +118,7 @@ function matches(cell: string, { operator, value }: Filter): boolean {
   const a = cell.trim().toLowerCase();
   const b = value.trim().toLowerCase();
   if (operator === 'contains') return a.includes(b);
-  const same = left !== null && right !== null ? left === right : a === b;
+  const same = isSafeNumber(left) && isSafeNumber(right) ? left === right : a === b;
   return operator === 'equals' ? same : !same;
 }
 
@@ -132,7 +136,7 @@ function format(value: Value): string {
 function compare(a: Value, b: Value): number {
   const x = typeof a === 'number' ? a : toNumber(String(a));
   const y = typeof b === 'number' ? b : toNumber(String(b));
-  if (x !== null && y !== null) return x - y;
+  if (isSafeNumber(x) && isSafeNumber(y)) return x - y;
   return String(a).localeCompare(String(b), 'en', { numeric: true });
 }
 
@@ -156,16 +160,31 @@ export default tool(
     };
 
     let selected = rows;
-    for (const filter of filters) {
+    const numericFilters = filters.filter(
+      ({ operator }) => operator === 'greaterThan' || operator === 'lessThan',
+    );
+    const otherFilters = filters.filter(
+      ({ operator }) => operator !== 'greaterThan' && operator !== 'lessThan',
+    );
+    for (const filter of otherFilters) {
       const index = indexOf(filter.column);
-      const isNumeric = filter.operator === 'greaterThan' || filter.operator === 'lessThan';
       selected = selected.filter((row) => {
         const cell = row.cells[index] ?? '';
-        if (isNumeric && toNumber(cell) === null) {
-          note(filter.column, cell.trim() === '' ? 'empty' : 'invalid');
-        }
         return matches(cell, filter);
       });
+    }
+    const rowsAfterOtherFilters = selected;
+    const checked = new Set<number>();
+    for (const filter of numericFilters) {
+      const index = indexOf(filter.column);
+      if (!checked.has(index)) {
+        checked.add(index);
+        for (const row of rowsAfterOtherFilters) {
+          const cell = row.cells[index] ?? '';
+          if (toNumber(cell) === null) note(filter.column, cell.trim() === '' ? 'empty' : 'invalid');
+        }
+      }
+      selected = selected.filter((row) => matches(row.cells[index] ?? '', filter));
     }
 
     const groupIndex = groupBy === undefined ? undefined : indexOf(groupBy);

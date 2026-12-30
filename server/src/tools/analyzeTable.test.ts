@@ -71,6 +71,70 @@ describe('analyze_table', () => {
     expect(result).toContain(`| ${expected} |`);
   });
 
+  it('compares long identifiers as text for filtering and sorting', async () => {
+    const first = '1234567890123456789';
+    const second = '1234567890123456790';
+    const csv = `order_id\n${second}\n${first}`;
+    const equals = await analyzeTable.invoke({
+      csv,
+      filters: [{ column: 'order_id', operator: 'equals', value: first }],
+      calculations: [{ operation: 'count' }],
+    });
+    const notEquals = await analyzeTable.invoke({
+      csv,
+      filters: [{ column: 'order_id', operator: 'notEquals', value: first }],
+      calculations: [{ operation: 'count' }],
+    });
+    const sorted = await analyzeTable.invoke({
+      csv,
+      groupBy: 'order_id',
+      calculations: [{ operation: 'count' }],
+      sortBy: { column: 'order_id' },
+    });
+    expect(equals).toContain('| 1 |');
+    expect(notEquals).toContain('| 1 |');
+    expect(sorted.indexOf(`| ${first} | 1 |`)).toBeLessThan(
+      sorted.indexOf(`| ${second} | 1 |`),
+    );
+  });
+
+  it('applies numeric filters after other filters when counting skipped cells', async () => {
+    const csv = 'name,section,marks\nA,X,10\nB,X,\nC,Y,absent\nD,Y,20';
+    for (const operator of ['greaterThan', 'lessThan'] as const) {
+      const value = operator === 'greaterThan' ? '5' : '15';
+      const filters = [
+        { column: 'marks', operator, value },
+        { column: 'section', operator: 'equals' as const, value: 'X' },
+      ];
+      const reversed = [...filters].reverse();
+      const result = await analyzeTable.invoke({
+        csv,
+        filters,
+        calculations: [{ operation: 'count' }],
+      });
+      const reorderedResult = await analyzeTable.invoke({
+        csv,
+        filters: reversed,
+        calculations: [{ operation: 'count' }],
+      });
+      expect(result).toBe(reorderedResult);
+      expect(result).toContain('Column marks: skipped 1 empty and 0 non-numeric cells.');
+    }
+  });
+
+  it('sorts empty results last and reports escaped rows and the limit', async () => {
+    const result = await analyzeTable.invoke({
+      csv: 'name,marks\nA|B,1\nC,\nD,3\nE,2',
+      groupBy: 'name',
+      calculations: [{ operation: 'max', column: 'marks' }],
+      sortBy: { column: 'max(marks)', order: 'desc' },
+      limit: 3,
+    });
+    expect(result).toContain('| D | 3 |\n| E | 2 |\n| A\\|B | 1 |');
+    expect(result).not.toContain('| C | - |');
+    expect(result).toContain('Showing 3 of 4 groups.');
+  });
+
   it('rounds to 4 places', async () => {
     const result = await analyzeTable.invoke({
       csv: 'n\n1\n1\n2',
@@ -78,7 +142,17 @@ describe('analyze_table', () => {
     });
     expect(result).toContain('| 1.3333 |');
   });
-
+  it('counts a skipped cell once for two filters on one column', async () => {
+    const result = await analyzeTable.invoke({
+      csv: 'name,marks\nA,50\nB,',
+      filters: [
+        { column: 'marks', operator: 'greaterThan', value: '10' },
+        { column: 'marks', operator: 'lessThan', value: '90' },
+      ],
+      calculations: [{ operation: 'count' }],
+    });
+    expect(result).toContain('skipped 1 empty and 0 non-numeric');
+  });
   it('lists real column names', async () => {
     await expect(
       analyzeTable.invoke({ csv, calculations: [{ operation: 'sum', column: 'x' }] }),

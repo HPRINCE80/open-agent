@@ -9,6 +9,10 @@ describe('parseCsv', () => {
     expect(cells('a\tb\n1,5\t2')).toEqual([['1,5', '2']]);
   });
 
+  it('prefers an unquoted tab anywhere in the header', () => {
+    expect(parseCsv('Name, first\tMarks\nAsha\t81').headers).toEqual(['Name, first', 'Marks']);
+  });
+
   it('handles quotes, line breaks, CRLF and a byte order mark', () => {
     const table = parseCsv('\uFEFFa,b\r\n"x, ""y""","line1\r\nline2"\r\n3,4\r\n');
     expect(table.headers).toEqual(['a', 'b']);

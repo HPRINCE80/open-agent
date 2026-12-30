@@ -16,7 +16,7 @@ function detectDelimiter(text: string): ',' | '\t' {
   for (const char of text) {
     if (char === '"') quoted = !quoted;
     else if (!quoted && char === '\t') return '\t';
-    else if (!quoted && (char === ',' || char === '\n')) return ',';
+    else if (!quoted && char === '\n') break;
   }
   return ',';
 }
