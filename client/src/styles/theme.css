@@ -27,6 +27,10 @@
   --code-comment: #777d77;
   --code-function: #245f9c;
   --code-operator: #7b4b91;
+  --chart-series-1: #1f4d3f;
+  --chart-series-2: #8b3fa0;
+  --chart-series-3: #a34b16;
+  --chart-series-4: #245f9c;
 }
 
 html[data-theme='dark'] {
@@ -52,6 +56,10 @@ html[data-theme='dark'] {
   --code-comment: #82918a;
   --code-function: #82aaff;
   --code-operator: #89ddff;
+  --chart-series-1: #9fd0bd;
+  --chart-series-2: #c792ea;
+  --chart-series-3: #f78c6c;
+  --chart-series-4: #82aaff;
 }
 
 @theme inline {

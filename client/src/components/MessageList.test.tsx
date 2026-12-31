@@ -150,6 +150,46 @@ describe('MessageList Markdown rendering', () => {
     expect(code?.querySelector('.hljs-keyword')).toBeInTheDocument();
   });
 
+  it('renders chart fences in finished assistant messages', () => {
+    const chart = JSON.stringify({
+      type: 'bar',
+      title: 'Population',
+      labels: ['A', 'B'],
+      series: [{ name: 'People', values: [10, 20] }],
+    });
+    renderMessages([assistantMessage(`\`\`\`chart\n${chart}\n\`\`\``)]);
+
+    expect(screen.getByRole('img', { name: 'Bar chart: Population' })).toBeInTheDocument();
+  });
+
+  it('shows a placeholder for chart fences in a streaming assistant message', () => {
+    renderMessages(
+      [
+        {
+          id: 'assistant-pending',
+          role: 'assistant',
+          content: '```chart\n{"type":"bar"}\n```',
+        },
+      ],
+      vi.fn(),
+      true,
+    );
+
+    expect(screen.getByRole('status', { name: 'Chart loading' })).toBeInTheDocument();
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  });
+
+  it('does not render chart fences from user messages', () => {
+    renderMessages([
+      userMessage(
+        '```chart\n{"type":"bar","title":"Population","labels":["A"],"series":[{"name":"People","values":[1]}]}\n```',
+      ),
+    ]);
+
+    expect(screen.queryByRole('img', { name: 'Bar chart: Population' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show data' })).not.toBeInTheDocument();
+  });
+
   it('copies only the code from an individual code block', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);

@@ -1,4 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
+import { Children, isValidElement } from 'react';
+import type { ReactNode } from 'react';
 import type { Message } from '../api/chats.ts';
 import { Icon } from './Icon.tsx';
 import { IconButton } from './IconButton.tsx';
@@ -8,6 +10,7 @@ import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import { Skeleton } from './Skeleton.tsx';
 import { MarkdownCodeBlock } from './MarkdownCodeBlock.tsx';
+import { ChartBlock } from './ChartBlock.tsx';
 
 type ActiveTool = { name: string; status: 'started' | 'finished' };
 
@@ -30,6 +33,20 @@ const suggestions = [
 
 function isPersistedMessageId(id: string) {
   return /^[a-f\d]{24}$/i.test(id);
+}
+
+function markdownText(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(markdownText).join('');
+  if (isValidElement<{ children?: ReactNode }>(node)) return markdownText(node.props.children);
+  return '';
+}
+
+function chartJson(children: ReactNode): string | null {
+  const [code] = Children.toArray(children);
+  if (!isValidElement<{ className?: string; children?: ReactNode }>(code)) return null;
+  if (!code.props.className?.split(/\s+/).includes('language-chart')) return null;
+  return markdownText(code.props.children);
 }
 
 export function MessageList({
@@ -153,7 +170,14 @@ function AssistantMessage({
           <ReactMarkdown
             rehypePlugins={[rehypeHighlight]}
             components={{
-              pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
+              pre: ({ children }) => {
+                const json = chartJson(children);
+                return json === null ? (
+                  <MarkdownCodeBlock>{children}</MarkdownCodeBlock>
+                ) : (
+                  <ChartBlock json={json} streaming={busy && pending} />
+                );
+              },
               img: () => null,
             }}
           >
