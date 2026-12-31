@@ -261,7 +261,8 @@ describe('conversation API', () => {
 
     expect(list.body.data.conversations[0].style).toBe('default');
     expect(reply.text).toContain('event: done');
-    expect(prompts[0]).not.toContain('\n');
+    expect(prompts[0]).toContain('never invent numbers.');
+    expect(prompts[0]).not.toContain(RESPONSE_STYLES.friendly);
   });
 
   it('rejects an invalid first style, or a style sent for an existing chat, without saving anything', async () => {
