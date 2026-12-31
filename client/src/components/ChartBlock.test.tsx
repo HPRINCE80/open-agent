@@ -207,4 +207,17 @@ describe('ChartBlock', () => {
     expect(container.querySelector('pre code')).toHaveTextContent('{"type":"bar"}');
     expect(container.querySelector('svg[role="img"]')).not.toBeInTheDocument();
   });
+  it('keeps y-axis labels distinct when values are close together', () => {
+  const json = JSON.stringify({
+    type: 'line',
+    title: 'Close values',
+    labels: ['A', 'B'],
+    series: [{ name: 'Total', values: [10000, 10004] }],
+  });
+  const { container } = render(<ChartBlock json={json} />);
+  const ticks = [...container.querySelectorAll('text[text-anchor="end"]')].map((tick) => tick.textContent);
+
+  expect(ticks.length).toBeGreaterThan(1);
+  expect(new Set(ticks).size).toBe(ticks.length);
+});
 });

@@ -19,15 +19,15 @@ const LINE_DASHES = ['', '7 3', '2 3', '8 2 2 2'] as const;
 const LINE_MARKERS = ['circle', 'square', 'diamond', 'triangle'] as const;
 const PIE_PATTERN_STYLES = 8;
 
-function formatNumber(value: number): string {
+function formatTick(value: number, max: number, step: number): string {
+  const needed = Math.floor(Math.log10(max)) - Math.floor(Math.log10(step)) + 1;
   const magnitude = Math.abs(value);
   const notation = magnitude >= 1e15 ? 'scientific' : magnitude >= 1e6 ? 'compact' : 'standard';
   return new Intl.NumberFormat('en', {
-    maximumSignificantDigits: 4,
+    maximumSignificantDigits: Math.min(21, Math.max(4, needed)),
     notation,
   }).format(value);
 }
-
 function truncateLabel(label: string, maxCharacters: number): string {
   const characters = [...label];
   if (characters.length <= maxCharacters) return label;
@@ -58,7 +58,7 @@ function renderYGrid(scale: ReturnType<typeof niceNumberScale>) {
           strokeWidth={tick === 0 ? 1.5 : 1}
         />
         <text x={PLOT_LEFT - 6} y={y + 3} textAnchor="end" fontSize="9" fill="var(--muted)">
-          {formatNumber(tick)}
+          {formatTick(tick, Math.max(Math.abs(scale.min), Math.abs(scale.max)), scale.step)}
         </text>
       </g>
     );
