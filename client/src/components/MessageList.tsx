@@ -1,3 +1,4 @@
+import { useSpeech } from '../hooks/useSpeech.ts';
 import { Children, isValidElement, memo, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ActiveTool, Message } from '../api/chats.ts';
@@ -31,6 +32,7 @@ export type FollowUps = { messageId: string; suggestions: string[] };
 
 type Props = {
   conversationId?: string;
+  chatId?: string;
   messages: Message[];
   loading?: boolean;
   busy: boolean;
@@ -154,6 +156,7 @@ function chartJson(children: ReactNode): string | null {
 
 export function MessageList({
   conversationId,
+  chatId,
   messages,
   loading = false,
   busy,
@@ -218,6 +221,15 @@ export function MessageList({
     return () => window.clearInterval(interval);
   }, [messages.length]);
 
+    const { supported, speakingMessageId, speak, stop } = useSpeech();
+
+  // Sending a new message stops the current reading.
+  useEffect(() => {
+    if (busy) stop();
+  }, [busy, stop]);
+
+  // The cleanup runs when the active chat changes and when the list unmounts.
+  useEffect(() => () => stop(), [chatId, stop]);
   if (loading) {
     return (
       <div data-testid="message-placeholders" aria-hidden="true" className="mx-auto max-w-3xl space-y-10 print:hidden">
@@ -315,6 +327,8 @@ export function MessageList({
             canRegenerate={canRegenerate}
             onRegenerate={() => onRegenerate(message.id)}
             onYes={offersYes && message.id === latest?.id ? () => onFollowUp?.('Yes') : undefined}
+            canSpeak={supported} speaking={speakingMessageId === message.id}
+            onToggleSpeech={() => speakingMessageId === message.id ? stop() : speak(message.id, message.content)}
             onBranch={onBranch}
           />
         );
@@ -352,6 +366,7 @@ function FollowUpChips({ suggestions, disabled, onPick }: { suggestions: string[
 
 const AssistantMessage = memo(function AssistantMessage({
   conversationId,
+  canSpeak, speaking, onToggleSpeech,
   message,
   busy,
   activeTools,
@@ -364,6 +379,7 @@ const AssistantMessage = memo(function AssistantMessage({
   message: Message;
   busy: boolean;
   activeTools: ActiveTool[];
+  canSpeak: boolean; speaking: boolean; onToggleSpeech: () => void;
   canRegenerate: boolean;
   onRegenerate: () => void;
   onYes?: () => void;
@@ -470,6 +486,11 @@ const AssistantMessage = memo(function AssistantMessage({
               messageId={message.id}
               translations={message.translations}
             />
+          )}
+          {canSpeak && (
+            <IconButton label={speaking ? 'Stop reading' : 'Read aloud'} onClick={onToggleSpeech} className="-ml-2.5 size-9">
+              <Icon name={speaking ? 'square' : 'volume'} className="size-[18px]" />
+            </IconButton>
           )}
           {/* Only a saved, complete answer can be rated; a stopped one was never stored. */}
           {!message.stopped && isPersistedMessageId(message.id) && <MessageFeedback message={message} />}
