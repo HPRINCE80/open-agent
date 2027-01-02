@@ -18,6 +18,7 @@ interface ChatFields {
   summaryLeaseUntil?: Date;
   pinnedAt: Date | null;
   disabledTools: string[];
+  archivedAt?: Date | null;
   style: ResponseStyle;
   createdAt: Date;
   updatedAt: Date;
@@ -34,6 +35,7 @@ const chatSchema = new Schema<ChatFields>(
     summaryLeaseUntil: { type: Date },
     pinnedAt: { type: Date, default: null },
     disabledTools: { type: [String], default: [] },
+    archivedAt: { type: Date, default: null },
     style: { type: String, enum: responseStyleNames, default: DEFAULT_RESPONSE_STYLE },
   },
   {
