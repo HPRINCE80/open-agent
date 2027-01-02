@@ -10,6 +10,7 @@ import { buildTitleAgent } from './agent/titleAgent.js';
 import { buildTranslationAgent } from './agent/translateAgent.js';
 import { config } from './config/env.js';
 import { authController as defaultAuthController } from './controller/auth.controller.js';
+import { BriefingController } from './controller/briefing.controller.js';
 import { ChatController } from './controller/chat.controller.js';
 import { ImportController } from './controller/import.controller.js';
 import type { AuthController } from './controller/auth.controller.js';
@@ -26,6 +27,7 @@ import { errorMiddleware } from './middleware/error.middleware.js';
 import { notFoundMiddleware } from './middleware/notFound.middleware.js';
 import { createRequestId } from './middleware/requestId.middleware.js';
 import { createAuthRouter } from './routes/auth.routes.js';
+import { createBriefingRouter } from './routes/briefing.routes.js';
 import { createChatRouter } from './routes/chat.routes.js';
 import { createImportRouter } from './routes/import.routes.js';
 import { createPromptRouter } from './routes/prompt.routes.js';
@@ -33,6 +35,7 @@ import { createToolRouter } from './routes/tool.routes.js';
 import { createUsageRouter } from './routes/usage.routes.js';
 import { sendError, sendSuccess } from './utils/apiResponse.js';
 import { tools } from './agent/toolRegistry.js';
+import type { BriefingService } from './services/briefing.service.js';
 
 /** Builds a value on first use, so the server starts before any LLM is needed. */
 function lazy<T>(create: () => T): () => T {
@@ -50,6 +53,7 @@ export function createApp(deps: {
   authController?: AuthController;
   rateLimitStore?: RateLimitStore;
   trustedProxies?: false | number | string[];
+  briefingService?: BriefingService;
 } = {}) {
   const app = express();
   // Only the explicitly configured proxies are trusted; by default forwarding
@@ -93,6 +97,7 @@ export function createApp(deps: {
   app.use('/api/prompts', createPromptRouter(new PromptController()));
   app.use('/api/tools', createToolRouter(new ToolController(tools)));
   app.use('/api/usage', createUsageRouter(new UsageController()));
+  app.use('/api/briefing', createBriefingRouter(new BriefingController(deps.briefingService)));
   app.use(notFoundMiddleware);
   app.use(errorMiddleware);
   return app;

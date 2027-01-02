@@ -350,6 +350,19 @@ export function ChatSidebar({
         >
           Usage
         </NavLink>
+        <NavLink
+          to="/briefing"
+          onClick={onClose}
+          className={({ isActive }) =>
+            `mt-1 flex items-center rounded-full px-4 py-2.5 text-sm transition-colors ${
+              isActive
+                ? 'bg-surface font-medium text-text'
+                : 'text-muted hover:bg-hover hover:text-text'
+            }`
+          }
+        >
+          Briefing
+        </NavLink>
 
         <label className="relative mt-4 block">
           <span className="sr-only">Search chats</span>

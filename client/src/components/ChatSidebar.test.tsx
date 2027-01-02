@@ -64,6 +64,12 @@ describe('ChatSidebar search', () => {
     expect(screen.queryByRole('link', { name: 'Team time zones' })).not.toBeInTheDocument();
   });
 
+  it('links to the personal briefing page', () => {
+    renderSidebar();
+
+    expect(screen.getByRole('link', { name: 'Briefing' })).toHaveAttribute('href', '/briefing');
+  });
+
   it('includes pinned chats in search results', async () => {
     const user = userEvent.setup();
 

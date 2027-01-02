@@ -10,6 +10,7 @@ import UpdatePrompt from './components/UpdatePrompt.tsx';
 import { useState } from 'react';
 import { ImportPage } from './pages/ImportPage.tsx';
 import { UsagePage } from './pages/UsagePage.tsx';
+import { BriefingPage } from './pages/BriefingPage.tsx';
 
 
 interface ProtectedChatProps {
@@ -58,6 +59,16 @@ function ProtectedUsage() {
   return user ? <UsagePage /> : <Navigate to="/login" replace />;
 }
 
+function ProtectedBriefing() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <main className="grid min-h-screen place-items-center text-muted">Loading...</main>;
+  }
+
+  return user ? <BriefingPage /> : <Navigate to="/login" replace />;
+}
+
 export default function App() {
   const [isChatActive, setIsChatActive] = useState(false);
   return (
@@ -71,6 +82,7 @@ export default function App() {
         <Route path="/settings" element={<ProtectedSettings />} />
         <Route path="/import" element={<ProtectedImport />} />
         <Route path="/usage" element={<ProtectedUsage />} />
+        <Route path="/briefing" element={<ProtectedBriefing />} />
         <Route path="/prompts" element={<ProtectedPrompts />} />
         <Route path="/" element={<Navigate to="/chats" replace />} />
         <Route path="*" element={<NotFoundPage />} />
