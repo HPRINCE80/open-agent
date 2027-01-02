@@ -1086,6 +1086,7 @@ describe('conversation API', () => {
       inputTokens: 12,
       outputTokens: 5,
     });
+    await MessageModel.updateOne({ _id: originalAssistantId }, { rating: 'down', ratingReason: 'Too short' });
 
     const regenerated = await request(app)
       .post(`/api/conversation/${chatId}/regenerate`)
@@ -1106,6 +1107,9 @@ describe('conversation API', () => {
       outputTokens: 8,
     });
     expect(messages[1].translations).toBeUndefined();
+    // The feedback was about the replaced answer.
+    expect(messages[1].rating).toBeNull();
+    expect(messages[1].ratingReason).toBeUndefined();
   });
 
   it('rejects a new message while regeneration owns the generation guard', async () => {
