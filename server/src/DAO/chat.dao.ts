@@ -12,6 +12,39 @@ export class ChatDAO {
     return ChatModel.create({ userId, disabledTools: [...disabledTools], style });
   }
 
+  /** Creates a chat imported from an external conversation export. */
+  async createImported(
+    chatId: string,
+    userId: string,
+    originalChatId: string,
+    title: string,
+    createdAt: Date | null,
+    updatedAt: Date | null,
+  ) {
+    const chat = await ChatModel.create({
+      _id: chatId,
+      userId,
+      originalChatId,
+      title,
+      ...(createdAt ? { createdAt } : {}),
+    });
+    const latestActivityAt = updatedAt ?? createdAt;
+    if (!latestActivityAt) return chat;
+
+    const updatedChat = await ChatModel.findByIdAndUpdate(
+      chatId,
+      { $set: { updatedAt: latestActivityAt } },
+      { new: true, runValidators: true, timestamps: false },
+    ).exec();
+    if (!updatedChat) throw new Error('Imported conversation disappeared while being saved');
+    return updatedChat;
+  }
+
+  /** Finds an imported chat only when its original ID belongs to the supplied user. */
+  async findImportedForUser(userId: string, originalChatId: string) {
+    return ChatModel.findOne({ userId, originalChatId }).exec();
+  }
+
   /** Lists a user's pinned chats first, followed by recently active chats. */
   async listByUser(userId: string) {
     return ChatModel.find({ userId }).sort({ pinnedAt: -1, updatedAt: -1, _id: -1 }).limit(50).exec();
