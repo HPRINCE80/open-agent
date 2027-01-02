@@ -308,6 +308,52 @@ describe('MessageList', () => {
     expect(screen.getByText('important').tagName).toBe('STRONG');
   });
 
+  it('renders inline mathematical expressions', () => {
+    const { container } = renderMessages([assistantMessage('The formula is \\(x^2 + y^2 = z^2\\).')]);
+
+    expect(container.querySelector('.katex')).toBeInTheDocument();
+    expect(container.querySelector('.katex-display')).not.toBeInTheDocument();
+  });
+
+  it('keeps single-dollar currency as plain text', () => {
+    const { container } = renderMessages([assistantMessage('It costs $5 and $10.')]);
+    expect(screen.getByText('It costs $5 and $10.')).toBeInTheDocument();
+    expect(container.querySelector('.katex')).not.toBeInTheDocument();
+  });
+
+  it('renders block mathematical expressions', () => {
+    const { container } = renderMessages([assistantMessage('Formula:\n\n\\[x^2 + y^2 = z^2\\]')]);
+
+    expect(container.querySelector('.katex-display')).toBeInTheDocument();
+  });
+
+  it('does not crash when rendering malformed mathematical expressions', () => {
+    expect(() => renderMessages([assistantMessage('Invalid formula: \\[\\frac{1}{\\]')])).not.toThrow();
+  });
+
+  it('handles incomplete mathematical expressions during streaming', () => {
+    expect(() => renderMessages([assistantMessage('The formula is \\(x^2 +')])).not.toThrow();
+  });
+
+  it('renders mathematical expressions after streaming completes', () => {
+    const { rerender, container } = renderMessages([assistantMessage('The formula is \\(x^2 +')]);
+
+    expect(container.querySelector('.katex')).not.toBeInTheDocument();
+
+    rerender(
+      <MessageList
+        messages={[assistantMessage('The formula is \\(x^2 + y^2\\).')]}
+        busy={false}
+        activeTools={[]}
+        onSuggestion={vi.fn()}
+        onBranch={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+
+    expect(container.querySelector('.katex')).toBeInTheDocument();
+  });
+
   it('keeps user messages as plain text', () => {
     renderMessages([userMessage('# Hello **world**')]);
 

@@ -3,6 +3,10 @@ import { ChartBlock } from './ChartBlock.tsx';
 import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
+import { normalizeMath } from '../utils/normalizeMath.ts';
 import type { WebSource } from '../api/chats.ts';
 import { MarkdownCodeBlock } from './MarkdownCodeBlock.tsx';
 import { AnswerCodeBlock } from './MermaidDiagram.tsx';
@@ -38,8 +42,8 @@ export function MarkdownContent({ content, sources, streaming = false }: Props) 
   return (
     <div className="markdown-content leading-8">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeHighlight]}
+        remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }]]}
+        rehypePlugins={[rehypeKatex, rehypeHighlight]}
         components={{
           table: ({ children }) => (
             <div className="my-4 overflow-x-auto" role="region" aria-label="Scrollable table" tabIndex={0}>
@@ -60,7 +64,7 @@ export function MarkdownContent({ content, sources, streaming = false }: Props) 
           img: () => null,
         }}
       >
-        {content}
+        {normalizeMath(content)}
       </ReactMarkdown>
     </div>
   );
